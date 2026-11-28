@@ -69,6 +69,8 @@ TEAMS = {
     "momentum": ("Momentum Team", "Hunts short, sharp moves that last hours to a few days."),
     "spread": ("Spread Team", "Sells defined-risk premium when the market is calm."),
     "rnd": ("R&D Lab", "Tests new ideas with small size before any team may use them."),
+    "meanrev": ("Mean-Reversion Team", "Buys sharp pullbacks in strong stocks, betting they snap back."),
+    "weakputs": ("Weak Stocks Team", "Hunts weak stocks with a real story behind the selling, using puts."),
 }
 
 
@@ -125,7 +127,10 @@ def main():
                            "exit_price": abs(t["exit_net"]) if t.get("exit_net") is not None else None,
                            "why_text": None, "outcome_text": None})
         else:
-            open_pos.append({**base, "unrealized_pct": None})
+            # Open-position ids can carry experiment codes; publish an opaque id until the trade closes.
+            import hashlib
+            open_pos.append({**base, "id": "O-" + hashlib.sha1(t["trade_id"].encode()).hexdigest()[:10],
+                             "_tid": t["trade_id"], "unrealized_pct": None})
 
     # Unrealized % for open positions, aggregated per trade from Alpaca positions (contracts never leave).
     try:
@@ -133,7 +138,8 @@ def main():
     except Exception:
         positions = {}
     for o in open_pos:
-        t = next(x for x in trades if x["trade_id"] == o["id"])
+        tid = o.pop("_tid")
+        t = next(x for x in trades if x["trade_id"] == tid)
         upl = sum(float(positions[l["occ"]]["unrealized_pl"]) for l in t.get("legs") or [] if l["occ"] in positions)
         risk = t.get("max_loss_usd")
         o["unrealized_pct"] = round(upl / risk * 100, 1) if risk else None
