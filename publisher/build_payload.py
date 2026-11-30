@@ -53,6 +53,10 @@ REJECT_CATEGORIES = [
     (("dte", "delta", "size", "structure"), "No contract fit the plan"),
 ]
 EXIT_HINTS = [
+    ("pair rule", "Closed early: the matching half of the trade never filled"),
+    ("dte date close", "Closed on schedule before expiry week"),
+    ("time exit", "Closed on schedule before the bell"),
+    ("time stop", "Time stop: the move didn't come"),
     ("worthless", "Expired worthless (a tiny test position)"),
     ("thesis_failed", "The trade idea stopped working, so the agents cut it"),
     ("invalidation", "The setup broke, so the agents exited"),
@@ -72,6 +76,23 @@ TEAMS = {
     "meanrev": ("Mean-Reversion Team", "Buys sharp pullbacks in strong stocks, betting they snap back."),
     "weakputs": ("Weak Stocks Team", "Hunts weak stocks with a real story behind the selling, using puts."),
 }
+
+
+def infer_structure(t):
+    """Plain-English label from the legs when the ledger has no known structure code."""
+    legs = t.get("legs") or []
+    kinds = {l["occ"][len(t["symbol"]) + 6] for l in legs}
+    ratios = [l.get("ratio", 1) for l in legs]
+    if len(legs) == 2 and len(kinds) == 1:
+        return "Defined-risk " + ("call" if kinds == {"C"} else "put") + " spread"
+    if len(legs) == 3 and 2 in ratios:
+        return "Butterfly"
+    if len(legs) == 4 and kinds == {"C", "P"}:
+        shorts = {l["occ"][-8:] for l in legs if l["side"] == "sell"}
+        return "Iron butterfly" if len(shorts) == 1 else "Iron condor"
+    if len(legs) == 1:
+        return "Long " + ("call" if kinds == {"C"} else "put")
+    return "Options position"
 
 
 def get(url):
@@ -106,7 +127,7 @@ def main():
 
     closed, open_pos = [], []
     for t in trades:
-        label_ = STRUCTURES.get(t.get("structure"), "Options position")
+        label_ = STRUCTURES.get(t.get("structure")) or infer_structure(t)
         # Every leg expiring on the open date = a same-day (0DTE) trade; the OCC symbol carries YYMMDD.
         exps = {l["occ"][len(t["symbol"]):len(t["symbol"]) + 6] for l in t.get("legs") or []}
         if t.get("opened") and exps == {t["opened"][2:10].replace("-", "")}:

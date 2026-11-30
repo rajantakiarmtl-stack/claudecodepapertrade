@@ -61,8 +61,8 @@ def main():
     sql += upsert("open_positions", p["open_positions"], "id")
     sql += upsert("closed_trades", p["closed_trades"], "id", keep=("why_text", "outcome_text"))
     sql += upsert("passed_on", p["passed_on"], "id")
-    if n.get("recap"):
-        sql += upsert("daily_recaps", [n["recap"]], "date")
+    if n.get("recap"):  # one recap, or a list to catch up missed days
+        sql += upsert("daily_recaps", n["recap"] if isinstance(n["recap"], list) else [n["recap"]], "date")
     open(os.path.join(OUT, "load.sql"), "w").write("\n".join(sql) + "\n")
     print(f"wrote {os.path.join(OUT, 'load.sql')} ({sum(len(s) for s in sql)} chars)")
 
