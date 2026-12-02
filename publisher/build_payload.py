@@ -53,6 +53,8 @@ REJECT_CATEGORIES = [
     (("dte", "delta", "size", "structure"), "No contract fit the plan"),
 ]
 EXIT_HINTS = [
+    ("cash settlement", "Held to expiry and settled"),
+    ("tp +", "Hit the profit target"),
     ("pair rule", "Closed early: the matching half of the trade never filled"),
     ("dte date close", "Closed on schedule before expiry week"),
     ("time exit", "Closed on schedule before the bell"),
@@ -95,6 +97,19 @@ def infer_structure(t):
     return "Options position"
 
 
+def vertical_direction(t):
+    """Bullish/Bearish for a 2-leg vertical from which strike was bought; None otherwise."""
+    legs = t.get("legs") or []
+    n = len(t["symbol"])
+    if len(legs) != 2 or len({l["occ"][n + 6] for l in legs}) != 1:
+        return None
+    buy = next((int(l["occ"][-8:]) for l in legs if l["side"] == "buy"), None)
+    sell = next((int(l["occ"][-8:]) for l in legs if l["side"] == "sell"), None)
+    if buy is None or sell is None or buy == sell:
+        return None
+    return "Bullish" if (buy < sell) else "Bearish"
+
+
 def get(url):
     req = urllib.request.Request(url, headers={"APCA-API-KEY-ID": "x", "APCA-API-SECRET-KEY": "x"})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -134,7 +149,7 @@ def main():
             label_ = "Same-day " + label_.replace("Defined-risk ", "").lower().replace("same-day ", "")
         base = {"id": t["trade_id"], "ticker": t["symbol"], "team_id": t.get("team") or "desk",
                 "structure_label": label_,
-                "direction": {"bull": "Bullish", "bear": "Bearish"}.get(t.get("direction"), "Neutral"),
+                "direction": {"bull": "Bullish", "bear": "Bearish"}.get(t.get("direction")) or vertical_direction(t) or "Neutral",
                 "opened_at": et(t.get("opened"))}
         if t.get("closed"):
             # % of the most the trade could lose including the cost haircut, so tiny probes can't show -300%.
@@ -163,7 +178,8 @@ def main():
         t = next(x for x in trades if x["trade_id"] == tid)
         upl = sum(float(positions[l["occ"]]["unrealized_pl"]) for l in t.get("legs") or [] if l["occ"] in positions)
         risk = t.get("max_loss_usd")
-        o["unrealized_pct"] = round(upl / risk * 100, 1) if risk else None
+        # Defined risk: stale broker marks can't show a loss beyond the maximum.
+        o["unrealized_pct"] = max(-100.0, round(upl / risk * 100, 1)) if risk else None
 
     hist = get(PAPER + "/account/portfolio/history?period=3M&timeframe=1D")
     eq = {dt.datetime.fromtimestamp(ts, ET).date(): e for ts, e in zip(hist["timestamp"], hist["equity"]) if e}
