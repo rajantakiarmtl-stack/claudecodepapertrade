@@ -53,6 +53,8 @@ REJECT_CATEGORIES = [
     (("dte", "delta", "size", "structure"), "No contract fit the plan"),
 ]
 EXIT_HINTS = [
+    ("profit lock", "Locked in the gain after a pullback from its peak"),
+    ("expired worthless at", "Expired worthless at the close"),
     ("cash settlement", "Held to expiry and settled"),
     ("tp +", "Hit the profit target"),
     ("pair rule", "Closed early: the matching half of the trade never filled"),
