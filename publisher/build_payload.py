@@ -61,7 +61,7 @@ EXIT_HINTS = [
     ("dte date close", "Closed on schedule before expiry week"),
     ("time exit", "Closed on schedule before the bell"),
     ("time stop", "Time stop: the move didn't come"),
-    ("worthless", "Expired worthless (a tiny test position)"),
+    ("worthless", "Expired worthless"),
     ("thesis_failed", "The trade idea stopped working, so the agents cut it"),
     ("invalidation", "The setup broke, so the agents exited"),
     ("exit by", "Closed on schedule before the bell"),
